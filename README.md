@@ -1,0 +1,2 @@
+java -cp super.jar EntryPoint_builtinTest ../../tools/junit-4.12.jar ../../tools/hamcrest-core-1.3.jar
+java -cp super.jar EntryPoint_generatedTest ../../tools/junit-4.12.jar ../../tools/hamcrest-core-1.3.jar
