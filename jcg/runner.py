@@ -19,7 +19,7 @@ config = {
     "STATICCG_CONTAINER": "staticcg_container",
     "DYNAMICCG_CONTAINER": "dyncg_container",
     "BOUNDARY_CONTAINER": "boundary_container",
-    "JCG_IMAGE": "jcg_image",
+    "JCG_IMAGE": "jcg_image_xcorpus31",
 }
 
 
@@ -94,22 +94,30 @@ def boundary_generation(framework: str, algo: str, project: str):
     staticcg_path = config["TESTCASE_PATH"] / project / "staticcg" / project / framework / algo
     boundary_path = config["TESTCASE_PATH"] / project / "boundary" / framework / algo
 
-    if os.path.exists(boundary_path / "boundaries.json"):
-        return  # Boundary already generated, skip
+    # if os.path.exists(boundary_path / "boundaries.json"):
+    #     return  # Boundary already generated, skip
 
     if not os.path.exists(dyncg_path / "cg.json"):
         try:
             dynamic_callgraph(project)
         except Exception as e:
             print(f"Error occurred while generating dynamic call graph for {project}: {e}")
+
+    if not os.path.exists(dyncg_path / "cg.json"):
+        return (1, "dynamic")
+
     if not os.path.exists(staticcg_path / "cg.json"):
         try:
             static_callgraph(framework, algo, project)
         except Exception as e:
             print(f"Error occurred while generating static call graph for {project} with {framework} and {algo}: {e}")
 
+    if not os.path.exists(staticcg_path / "cg.json"):
+        return (1, "static")
 
     os.makedirs(boundary_path, exist_ok=True)
+
+    mainClass = "EntryPoint_builtinTest"
     
     mounts = [
         (str(dyncg_path), "/dynamiccg", True),
@@ -123,6 +131,7 @@ def boundary_generation(framework: str, algo: str, project: str):
         "runMain", "CompareCGs",
         "--input1", "/staticcg/cg.json",
         "--input2", "/dynamiccg/cg.json",
+        "--mainClass", mainClass,
         "--output", "/output",
         "--showPrecisionRecall", "all",
         "--showBoundaries",
@@ -135,6 +144,7 @@ def boundary_generation(framework: str, algo: str, project: str):
     except Exception as e:
         print(f"Error occurred while generating boundary call graph for {project}: {e}")
 
+    return (0, "success")
 
 def project_build(project: str):
     """Build a project"""
@@ -290,7 +300,11 @@ def main():
             dynamic_callgraph(args.project)
 
         elif args.type == "boundary":
-            boundary_generation(args.framework, args.algorithm, args.project)
+            code, text = boundary_generation(args.framework, args.algorithm, args.project)
+
+            if code == 1:
+                with open(config["BASE_DIR"] / "missed_projects.txt", "a") as f:
+                    f.write(project + "," + text + "\n")
 
 if __name__ == "__main__":
     main()
