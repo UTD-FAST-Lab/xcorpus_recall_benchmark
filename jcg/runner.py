@@ -9,12 +9,15 @@ from typing import Optional, List, Dict
 from datetime import datetime
 
 
+BASE_DIR = Path(__file__).resolve().parent.parent
+
 config = {
-    "BASE_DIR": Path("/home/mohammad/projects/xcorpus_recall_benchmark"),
+    "BASE_DIR": BASE_DIR,
     "UID": os.getuid(),
     "GID": os.getgid(),
-    "TESTCASE_PATH": Path("/home/mohammad/projects/xcorpus_recall_benchmark/projects"),
+    "TESTCASE_PATH": BASE_DIR / "projects",
     "STATICCG_TIMEOUT": "350m",  
+    "DYNAMICCG_TIMEOUT": "60m",
     "STATICCG_MEMORY": "400G", 
     "STATICCG_CONTAINER": "staticcg_container",
     "DYNAMICCG_CONTAINER": "dyncg_container",
@@ -70,7 +73,7 @@ def dynamic_callgraph(project: str):
     ]
     
     cmd = [
-        config["STATICCG_TIMEOUT"],
+        config["DYNAMICCG_TIMEOUT"],
         config["STATICCG_MEMORY"],
         "runMain", "Evaluation",
         "--input", "/jcg-conf/",
@@ -113,7 +116,7 @@ def boundary_generation(framework: str, algo: str, project: str):
             print(f"Error occurred while generating static call graph for {project} with {framework} and {algo}: {e}")
 
     if not os.path.exists(staticcg_path / "cg.json"):
-        return (1, "static")
+        return (1, f"static-{framework}-{algo}")
 
     os.makedirs(boundary_path, exist_ok=True)
 
@@ -170,7 +173,7 @@ def run_command(cmd: List[str], cwd: Optional[Path] = None,
 
 def docker_run(name: str, image: str, mounts: List[tuple], 
                 cmd: Optional[List[str]] = None, entrypoint: Optional[str] = None,
-                interactive: bool = True, redirect_output: Optional[Path] = None,
+                interactive: bool = False, redirect_output: Optional[Path] = None,
                 env: Optional[Dict[str, str]] = None, tee_output: bool = False):
     """Run a Docker container"""
     docker_cmd = ["docker", "run"]
@@ -280,27 +283,30 @@ def main():
     parser = argparse.ArgumentParser(description="JCG Runner")
     parser.add_argument("--framework", required=False, help="Framework to analyze ()")
     parser.add_argument("--algorithm", required=False, help="Algorithm to use (e.g., Class Hierarchy Analysis)")
-    parser.add_argument("--project", required=True, help="Project name (must match test case directory)")
+    parser.add_argument("--project", required=False, help="Project name (must match test case directory)")
     parser.add_argument("--type", required=True, choices=["static", "dynamic", "boundary"], help="Type of call graph to generate")
     
     args = parser.parse_args()
 
+    if args.project:
+        projects = [args.project]
+    else:
+        projects = os.listdir(config["TESTCASE_PATH"])
 
-    for project in os.listdir(config["TESTCASE_PATH"]):
-        args.project = project   
+    for project in projects:
 
-        project_setup(args.project)
+        project_setup(project)
 
         if args.type == "static":
             if not args.framework or not args.algorithm:
                 print("Error: --framework and --algorithm are required for static call graph generation")
                 sys.exit(1)
-            static_callgraph(args.framework, args.algorithm, args.project)
+            static_callgraph(args.framework, args.algorithm, project)
         elif args.type == "dynamic":
-            dynamic_callgraph(args.project)
+            dynamic_callgraph(project)
 
         elif args.type == "boundary":
-            code, text = boundary_generation(args.framework, args.algorithm, args.project)
+            code, text = boundary_generation(args.framework, args.algorithm, project)
 
             if code == 1:
                 with open(config["BASE_DIR"] / "missed_projects.txt", "a") as f:

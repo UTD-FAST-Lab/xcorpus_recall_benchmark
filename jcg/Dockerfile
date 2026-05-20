@@ -58,6 +58,12 @@ RUN git clone https://github.com/stg-tud/opal.git ${OPAL_DIR} && \
     cd ${OPAL_DIR} && \
     git checkout ${OPAL_BRANCH} && \
     git reset --hard ${OPAL_COMMIT_ID} && \
+    grep -r "ecj" --include="*.sbt" --include="*.scala" -l && \
+    find . -name "*.sbt" -o -name "*.scala" | xargs grep -l "eclipse.jdt\|ecj" | \
+    xargs sed -i \
+        -e 's|"org.eclipse.jdt" % "ecj" % "[^"]*"|"org.eclipse.jdt" % "ecj" % "3.29.0"|g' \
+        -e 's|https://repo.eclipse.org/content/repositories/eclipse-staging/|https://repo1.maven.org/maven2/|g' \
+        -e 's|https://dl.bintray.com/sksamuel/sbt-plugins/|https://repo1.maven.org/maven2/|g' && \
     sbt publishLocal
 
 ## INSTALL SOUFFLE
@@ -100,7 +106,7 @@ RUN git clone https://github.com/plast-lab/doop.git $DOOP_DIR && \
 ARG JCG_BRANCH="feature/DynCG"
 ARG JCG_COMMIT_ID="a5dc5649fbfff38142db77996854d9e195edf14a"
 ARG JCG_DIR="/home/$USER/JCG"
-RUN echo "3"
+RUN echo "10"
 RUN git clone https://github.com/mohPYdev/JCG.git $JCG_DIR && \
     cd $JCG_DIR && \
     git checkout feature/boundary && \
