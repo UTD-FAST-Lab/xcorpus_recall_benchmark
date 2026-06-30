@@ -50,7 +50,8 @@ def main():
             "sa_algorithm":    args.algorithm,
             "sa_tool":         f"../tools/{args.framework.lower()}",
             "boundaries_file": f"../input_data/{bench}/{program}/{args.framework}/{args.algorithm}/boundaries.json",
-            "main_class": main_class
+            "main_class": main_class,
+            "program_jar_path": f"../programs/{bench}/{program}/temp"
         }
 
         configs.append(config)
